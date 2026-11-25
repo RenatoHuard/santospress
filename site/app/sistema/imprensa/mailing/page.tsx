@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import {
   getMailings, getMailing, salvarMailing, atualizarMailing, deletarMailing,
   getVeiculos, consultarMailing, registrarExportacao,
@@ -186,8 +186,21 @@ function ConstrutorMailing({ onSalvo }: { onSalvo: () => void }) {
   const [descricao, setDescricao] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [exportando, setExportando] = useState(false)
+  const [exportDropdown, setExportDropdown] = useState(false)
+  const exportDropdownRef = useRef<HTMLDivElement>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [sucesso, setSucesso] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!exportDropdown) return
+    function handleClick(e: MouseEvent) {
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(e.target as Node)) {
+        setExportDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [exportDropdown])
 
   useEffect(() => {
     getVeiculos({ ativo: true }).then(setVeiculos).catch(() => {})
@@ -264,8 +277,9 @@ function ConstrutorMailing({ onSalvo }: { onSalvo: () => void }) {
     return map[campo]?.() ?? ''
   }
 
-  async function handleExportar(formato: 'csv' | 'emails_txt') {
+  async function handleExportar(formato: 'csv' | 'emails_txt' | 'telefones_txt' | 'whatsapp_txt') {
     setExportando(true)
+    setExportDropdown(false)
     setErro(null)
     try {
       const rows = selecionados.size > 0
@@ -290,12 +304,19 @@ function ConstrutorMailing({ onSalvo }: { onSalvo: () => void }) {
         mimeType = 'text/csv;charset=utf-8;'
         ext = 'csv'
       } else {
-        conteudo = rows.map(r => r.email).filter(Boolean).join('\n')
+        const campoMap = { emails_txt: 'email', telefones_txt: 'telefone', whatsapp_txt: 'whatsapp' } as const
+        const campo = campoMap[formato as keyof typeof campoMap]
+        const valores = rows.map(r => r[campo as keyof JornalistaRow] as string | null).filter(Boolean) as string[]
+        if (valores.length === 0) {
+          setErro(`Nenhum ${campo} preenchido nos jornalistas desta lista.`)
+          return
+        }
+        conteudo = valores.join('\n')
         mimeType = 'text/plain;charset=utf-8;'
         ext = 'txt'
       }
 
-      const blob = new Blob(['﻿' + conteudo], { type: mimeType })
+      const blob = new Blob([conteudo], { type: mimeType })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -458,14 +479,44 @@ function ConstrutorMailing({ onSalvo }: { onSalvo: () => void }) {
                 {selecionados.size > 0 && ` · ${selecionados.size} selecionado${selecionados.size !== 1 ? 's' : ''}`}
               </span>
               <div className="flex-1" />
-              <button onClick={() => handleExportar('emails_txt')} disabled={exportando}
-                className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-gold/50 transition-colors">
-                📧 Exportar e-mails
-              </button>
+              {/* Exportar CSV */}
               <button onClick={() => handleExportar('csv')} disabled={exportando}
                 className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-gold/50 transition-colors">
                 📊 Exportar CSV
               </button>
+
+              {/* Exportar TXT com dropdown */}
+              <div className="relative" ref={exportDropdownRef}>
+                <button
+                  onClick={() => setExportDropdown(v => !v)}
+                  disabled={exportando}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 text-xs font-medium text-gray-600 dark:text-gray-400 hover:border-gold/50 transition-colors disabled:opacity-50">
+                  {exportando
+                    ? <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    : <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                  }
+                  Exportar
+                  <svg className={`w-3 h-3 transition-transform ${exportDropdown ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+
+                {exportDropdown && (
+                  <div className="absolute right-0 mt-1 w-44 bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/10 rounded-xl shadow-lg overflow-hidden z-20">
+                    {([
+                      { fmt: 'emails_txt', icon: '📧', label: 'E-mails' },
+                      { fmt: 'telefones_txt', icon: '📞', label: 'Telefones' },
+                      { fmt: 'whatsapp_txt', icon: '💬', label: 'WhatsApp' },
+                    ] as { fmt: 'emails_txt' | 'telefones_txt' | 'whatsapp_txt'; icon: string; label: string }[]).map(({ fmt, icon, label }) => (
+                      <button
+                        key={fmt}
+                        onClick={() => handleExportar(fmt)}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors text-left">
+                        <span>{icon}</span>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Salvar mailing */}

@@ -900,7 +900,7 @@ export async function registrarExportacao(input: {
   mailing_id?: string
   filtros: Record<string, unknown>
   campos: string[]
-  formato: 'csv' | 'xlsx' | 'emails_txt' | 'vcf'
+  formato: 'csv' | 'xlsx' | 'emails_txt' | 'telefones_txt' | 'whatsapp_txt' | 'vcf'
   qtd_registros: number
   exportado_por?: string
 }) {
