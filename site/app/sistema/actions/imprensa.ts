@@ -40,6 +40,7 @@ export interface Jornalista {
   situacao: 'ativo' | 'desatualizado' | 'revisar' | 'inativo'
   observacoes: string | null
   veiculo_id: string | null
+  veiculo_ids: string[]
   veiculo_nome: string | null
   responsavel_id: string | null
   created_at: string
@@ -689,7 +690,7 @@ export async function getMetas(filtros?: {
 
   let q = sb()
     .from('spress_imprensa_metas')
-    .select(`*, spress_clientes!cliente_id(nome_fantasia)`)
+    .select(`*, spress_clientes!cliente_id(nome_fantasia, razao_social)`)
     .order('mes', { ascending: false })
 
   if (filtros?.cliente_id) q = q.eq('cliente_id', filtros.cliente_id)
@@ -700,7 +701,9 @@ export async function getMetas(filtros?: {
   if (error) throw new Error(error.message)
   return (data ?? []).map((r: Record<string, unknown>) => ({
     ...r,
-    cliente_nome: (r.spress_clientes as { nome_fantasia: string } | null)?.nome_fantasia ?? null,
+    cliente_nome: (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.nome_fantasia
+      ?? (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.razao_social
+      ?? null,
   })) as Meta[]
 }
 
@@ -725,6 +728,15 @@ export async function deletarMeta(id: string) {
   const { error } = await sb()
     .from('spress_imprensa_metas')
     .delete()
+    .eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export async function atualizarObservacoesMeta(id: string, observacoes: string | null) {
+  await requireStaff()
+  const { error } = await sb()
+    .from('spress_imprensa_metas')
+    .update({ observacoes })
     .eq('id', id)
   if (error) throw new Error(error.message)
 }
@@ -866,7 +878,10 @@ export async function consultarMailing(filtros: {
     const like = filtros.editoria.map(e => `editoria.ilike.%${e}%`).join(',')
     q = q.or(like)
   }
-  if (filtros.veiculo_id?.length) q = q.in('veiculo_id', filtros.veiculo_id)
+  if (filtros.veiculo_id?.length) {
+    const ids = filtros.veiculo_id.join(',')
+    q = q.or(`veiculo_id.in.(${ids}),veiculo_ids.ov.{${ids}}`)
+  }
   if (filtros.busca) q = q.or(`nome.ilike.%${filtros.busca}%,email.ilike.%${filtros.busca}%`)
 
   const { data, error } = await q
@@ -900,7 +915,7 @@ export async function registrarExportacao(input: {
   mailing_id?: string
   filtros: Record<string, unknown>
   campos: string[]
-  formato: 'csv' | 'xlsx' | 'emails_txt' | 'telefones_txt' | 'whatsapp_txt' | 'vcf'
+  formato: 'csv' | 'xlsx' | 'emails_txt' | 'telefones_txt' | 'whatsapp_txt' | 'layout_txt' | 'vcf'
   qtd_registros: number
   exportado_por?: string
 }) {

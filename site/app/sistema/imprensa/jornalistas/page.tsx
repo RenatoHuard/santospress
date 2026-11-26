@@ -25,17 +25,17 @@ type FormData = {
   telefone: string
   whatsapp: string
   cargo: string
-  editoria: string
+  editorias: string[]   // multi-chip
   programa: string
   regiao: string
-  veiculo_id: string
+  veiculo_ids: string[] // multi-select
   situacao: Jornalista['situacao']
   observacoes: string
 }
 
 const EMPTY: FormData = {
   nome: '', email: '', telefone: '', whatsapp: '', cargo: '',
-  editoria: '', programa: '', regiao: '', veiculo_id: '',
+  editorias: [], programa: '', regiao: '', veiculo_ids: [],
   situacao: 'ativo', observacoes: '',
 }
 
@@ -46,6 +46,9 @@ export default function JornalistasPage() {
   const [loading, setLoading] = useState(true)
   const [veiculos, setVeiculos] = useState<Veiculo[]>([])
   const [opcoesEditoria, setOpcoesEditoria] = useState<string[]>([...EDITORIAS_IMPRENSA])
+  const [inputEditoria, setInputEditoria] = useState('')
+  const [showSugEditoria, setShowSugEditoria] = useState(false)
+  const editoriaRef = useRef<HTMLDivElement>(null)
   const [busca, setBusca] = useState('')
   const [situacaoFiltro, setSituacaoFiltro] = useState('')
   const [modal, setModal] = useState<'criar' | 'editar' | null>(null)
@@ -117,9 +120,11 @@ export default function JornalistasPage() {
   function abrirEditar(j: Jornalista) {
     setForm({
       nome: j.nome, email: j.email ?? '', telefone: j.telefone ?? '',
-      whatsapp: j.whatsapp ?? '', cargo: j.cargo ?? '', editoria: j.editoria ?? '',
+      whatsapp: j.whatsapp ?? '', cargo: j.cargo ?? '',
+      editorias: j.editoria ? j.editoria.split(',').map(e => e.trim()).filter(Boolean) : [],
       programa: j.programa ?? '', regiao: j.regiao ?? '',
-      veiculo_id: j.veiculo_id ?? '', situacao: j.situacao,
+      veiculo_ids: j.veiculo_ids?.length ? j.veiculo_ids : (j.veiculo_id ? [j.veiculo_id] : []),
+      situacao: j.situacao,
       observacoes: j.observacoes ?? '',
     })
     setEditing(j)
@@ -133,16 +138,18 @@ export default function JornalistasPage() {
     setErro(null)
     startTransition(async () => {
       try {
+        const editoriaStr = form.editorias.join(', ') || undefined
         const payload = {
           nome: form.nome.trim(),
           email: form.email.trim() || undefined,
           telefone: form.telefone.trim() || undefined,
           whatsapp: form.whatsapp.trim() || undefined,
           cargo: form.cargo.trim() || undefined,
-          editoria: form.editoria.trim() || undefined,
+          editoria: editoriaStr,
           programa: form.programa.trim() || undefined,
           regiao: form.regiao.trim() || undefined,
-          veiculo_id: form.veiculo_id || undefined,
+          veiculo_id: form.veiculo_ids[0] || undefined,
+          veiculo_ids: form.veiculo_ids,
           situacao: form.situacao,
           observacoes: form.observacoes.trim() || undefined,
         }
@@ -151,7 +158,7 @@ export default function JornalistasPage() {
         } else if (editing) {
           await atualizarJornalista(editing.id, payload)
         }
-        if (payload.editoria) mergeEditoria(payload.editoria)
+        form.editorias.forEach(e => mergeEditoria(e))
         setModal(null)
         load(page)
       } catch (e) {
@@ -333,28 +340,80 @@ export default function JornalistasPage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL}>Editoria</label>
-                  <ComboInput
-                    value={form.editoria}
-                    onChange={v => setForm(f => ({ ...f, editoria: v }))}
-                    options={opcoesEditoria}
-                    placeholder="Política, Economia…"
-                  />
+              {/* Editoria — multi-chip */}
+              <div>
+                <label className={LABEL}>Editoria</label>
+                <div className="border border-gray-200 dark:border-white/8 rounded-xl bg-gray-50 dark:bg-[#0a0a0a] px-2 py-1.5 flex flex-wrap gap-1.5 min-h-[42px]" ref={editoriaRef}>
+                  {form.editorias.map(e => (
+                    <span key={e} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-gold/15 text-yellow-700 dark:text-yellow-400 text-xs font-medium">
+                      {e}
+                      <button type="button" onClick={() => setForm(f => ({ ...f, editorias: f.editorias.filter(x => x !== e) }))}
+                        className="hover:text-red-500 transition-colors">×</button>
+                    </span>
+                  ))}
+                  <div className="relative flex-1 min-w-[120px]">
+                    <input
+                      className="w-full bg-transparent text-sm outline-none py-0.5 px-1"
+                      placeholder={form.editorias.length === 0 ? 'Política, Economia…' : '+ adicionar'}
+                      value={inputEditoria}
+                      onChange={e => { setInputEditoria(e.target.value); setShowSugEditoria(true) }}
+                      onFocus={() => setShowSugEditoria(true)}
+                      onKeyDown={e => {
+                        if ((e.key === 'Enter' || e.key === ',') && inputEditoria.trim()) {
+                          e.preventDefault()
+                          const v = inputEditoria.trim().replace(/,$/, '')
+                          if (v && !form.editorias.includes(v)) {
+                            setForm(f => ({ ...f, editorias: [...f.editorias, v] }))
+                            mergeEditoria(v)
+                          }
+                          setInputEditoria('')
+                          setShowSugEditoria(false)
+                        } else if (e.key === 'Backspace' && !inputEditoria && form.editorias.length > 0) {
+                          setForm(f => ({ ...f, editorias: f.editorias.slice(0, -1) }))
+                        }
+                      }}
+                      onBlur={() => setTimeout(() => setShowSugEditoria(false), 150)}
+                    />
+                    {showSugEditoria && inputEditoria && (
+                      <div className="absolute top-full left-0 mt-1 w-56 bg-white dark:bg-[#1a1a1a] border border-gray-100 dark:border-white/10 rounded-xl shadow-lg overflow-hidden z-30 max-h-48 overflow-y-auto">
+                        {opcoesEditoria
+                          .filter(o => o.toLowerCase().includes(inputEditoria.toLowerCase()) && !form.editorias.includes(o))
+                          .slice(0, 10)
+                          .map(o => (
+                            <button key={o} type="button"
+                              onMouseDown={() => {
+                                setForm(f => ({ ...f, editorias: [...f.editorias, o] }))
+                                setInputEditoria('')
+                                setShowSugEditoria(false)
+                              }}
+                              className="w-full text-left px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
+                              {o}
+                            </button>
+                          ))}
+                        {!opcoesEditoria.some(o => o.toLowerCase() === inputEditoria.toLowerCase()) && (
+                          <button type="button"
+                            onMouseDown={() => {
+                              const v = inputEditoria.trim()
+                              setForm(f => ({ ...f, editorias: [...f.editorias, v] }))
+                              mergeEditoria(v)
+                              setInputEditoria('')
+                              setShowSugEditoria(false)
+                            }}
+                            className="w-full text-left px-3 py-2 text-xs text-gold hover:bg-gold/5 transition-colors">
+                            + Adicionar "{inputEditoria}"
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
+                <p className="text-xs text-gray-400 mt-1">Enter ou vírgula para confirmar cada editoria</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className={LABEL}>Programa / Coluna</label>
                   <input className={INPUT} value={form.programa} onChange={e => setForm(f => ({ ...f, programa: e.target.value }))} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL}>Veículo</label>
-                  <select className={INPUT} value={form.veiculo_id} onChange={e => setForm(f => ({ ...f, veiculo_id: e.target.value }))}>
-                    <option value="">— sem veículo —</option>
-                    {veiculos.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}
-                  </select>
                 </div>
                 <div>
                   <label className={LABEL}>Situação</label>
@@ -363,6 +422,36 @@ export default function JornalistasPage() {
                     <option value="desatualizado">Desatualizado</option>
                     <option value="revisar">Revisar</option>
                     <option value="inativo">Inativo</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Veículo — multi-select */}
+              <div>
+                <label className={LABEL}>Veículos</label>
+                <div className="border border-gray-200 dark:border-white/8 rounded-xl bg-gray-50 dark:bg-[#0a0a0a] px-2 py-1.5 flex flex-wrap gap-1.5 min-h-[42px]">
+                  {form.veiculo_ids.map(vid => {
+                    const v = veiculos.find(x => x.id === vid)
+                    return v ? (
+                      <span key={vid} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs font-medium">
+                        {v.nome}
+                        <button type="button" onClick={() => setForm(f => ({ ...f, veiculo_ids: f.veiculo_ids.filter(x => x !== vid) }))}
+                          className="hover:text-red-500 transition-colors">×</button>
+                      </span>
+                    ) : null
+                  })}
+                  <select
+                    className="flex-1 min-w-[150px] bg-transparent text-sm outline-none py-0.5 px-1 text-gray-500 dark:text-gray-400"
+                    value=""
+                    onChange={e => {
+                      const id = e.target.value
+                      if (id && !form.veiculo_ids.includes(id))
+                        setForm(f => ({ ...f, veiculo_ids: [...f.veiculo_ids, id] }))
+                    }}>
+                    <option value="">{form.veiculo_ids.length === 0 ? '— selecionar veículo —' : '+ adicionar veículo'}</option>
+                    {veiculos.filter(v => !form.veiculo_ids.includes(v.id)).map(v => (
+                      <option key={v.id} value={v.id}>{v.nome}</option>
+                    ))}
                   </select>
                 </div>
               </div>
