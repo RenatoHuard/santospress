@@ -39,7 +39,8 @@ export default function DashboardPage() {
       if (podeAcessarAdmin(r)) {
         getDashboardStats().then(setStats)
       } else if (!isCliente(r)) {
-        getMenuPermissions(r[0]).then(ids => setMenuPerms(expandPermissions(ids)))
+        Promise.all(r.map(role => getMenuPermissions(role)))
+          .then(perRole => setMenuPerms(expandPermissions([...new Set(perRole.flat())])))
       }
     })
   }, [router])

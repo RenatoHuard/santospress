@@ -383,7 +383,8 @@ export function CornerRadialMenu({ items, parentItems }: Props) {
       if (isAdmin(roles)) {
         setAllowedIds(null)
       } else {
-        const ids = await getMenuPermissions(roles[0])
+        const perRole = await Promise.all(roles.map(r => getMenuPermissions(r)))
+        const ids = [...new Set(perRole.flat())]
         setAllowedIds(expandPermissions(ids))
       }
     })
