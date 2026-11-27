@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
+import { getBrowserSupabase } from '@/lib/supabase-browser'
 import { getClientePortalData } from '@/app/sistema/actions/auth'
 import { criarDepoimento } from '@/app/sistema/actions/depoimentos'
 import { getSimulatedRole, getSimulatedClienteId } from '@/app/sistema/lib/simulador'
@@ -24,7 +24,7 @@ export default function RegistrarDepoimentoPage() {
   const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    getBrowserSupabase().auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { router.replace('/login'); return }
 
       const data = await getClientePortalData()

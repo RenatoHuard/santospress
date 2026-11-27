@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { getBrowserSupabase } from '@/lib/supabase-browser'
 import { criarDemandaCliente } from '../actions'
 
 const INPUT =
@@ -43,7 +43,7 @@ export default function NovaDemandaPage() {
     if (!titulo.trim() || !descricao.trim()) return
 
     startTransition(async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await getBrowserSupabase().auth.getUser()
       if (!user) { router.replace('/login'); return }
 
       const res = await criarDemandaCliente(user.id, { titulo, descricao, tipo, prioridade })

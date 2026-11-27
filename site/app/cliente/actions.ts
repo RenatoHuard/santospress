@@ -18,6 +18,15 @@ export interface Contato {
   tipo: 'atendente' | 'lider'
 }
 
+export interface ClippingResumo {
+  id: string
+  titulo: string | null
+  veiculo_nome: string | null
+  formato: string | null
+  data_publicacao: string | null
+  url: string | null
+}
+
 export interface ClienteDashboard {
   id: string
   nome: string
@@ -27,15 +36,17 @@ export interface ClienteDashboard {
   metricas: {
     atendidas: number
     emAndamento: number
+    publicacoes: number
   }
   contatos: Contato[]
+  clippingsRecentes: ClippingResumo[]
 }
 
 async function buildDashboard(
   client: ReturnType<typeof sb>,
   cli: { id: string; nome_fantasia: string | null; razao_social: string | null; status: string; created_at: string; atendente_id: string | null; equipe_id: string | null },
 ): Promise<ClienteDashboard> {
-  const [{ count: atendidas }, { count: emAndamento }, atendenteRes, lideresRes] =
+  const [{ count: atendidas }, { count: emAndamento }, { count: publicacoes }, clippingsRes, atendenteRes, lideresRes] =
     await Promise.all([
       client
         .from('spress_demandas')
@@ -47,6 +58,16 @@ async function buildDashboard(
         .select('*', { count: 'exact', head: true })
         .eq('cliente_id', cli.id)
         .is('concluida_em', null),
+      client
+        .from('spress_clipping')
+        .select('*', { count: 'exact', head: true })
+        .eq('cliente_id', cli.id),
+      client
+        .from('spress_clipping')
+        .select('id, titulo, formato, data_publicacao, url, veiculo:spress_veiculos_imprensa!veiculo_id(nome)')
+        .eq('cliente_id', cli.id)
+        .order('data_publicacao', { ascending: false })
+        .limit(5),
       cli.atendente_id
         ? client
             .from('spress_usuarios')
@@ -76,14 +97,24 @@ async function buildDashboard(
     contatos.push({ ...m.spress_usuarios, cargo_equipe: m.cargo_equipe, tipo: 'lider' })
   }
 
+  const clippingsRecentes: ClippingResumo[] = (clippingsRes.data ?? []).map((c: any) => ({
+    id: c.id,
+    titulo: c.titulo,
+    veiculo_nome: (c.veiculo as { nome: string } | null)?.nome ?? null,
+    formato: c.formato,
+    data_publicacao: c.data_publicacao,
+    url: c.url,
+  }))
+
   return {
     id: cli.id,
     nome: cli.nome_fantasia || cli.razao_social || 'Cliente',
     razao_social: cli.razao_social,
     status: cli.status,
     created_at: cli.created_at,
-    metricas: { atendidas: atendidas ?? 0, emAndamento: emAndamento ?? 0 },
+    metricas: { atendidas: atendidas ?? 0, emAndamento: emAndamento ?? 0, publicacoes: publicacoes ?? 0 },
     contatos,
+    clippingsRecentes,
   }
 }
 
