@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getBrowserSupabase } from '@/lib/supabase-browser'
-import { getClienteDashboard, getClienteDashboardById, type ClienteDashboard, type Contato, type ClippingResumo } from './actions'
+import { getClienteDashboard, getClienteDashboardById, type ClienteDashboard, type Contato, type ClippingResumo, type ReleaseResumo, type PostResumo } from './actions'
 import { getSimulatedRole, getSimulatedClienteId } from '@/app/sistema/lib/simulador'
 
 function tempoParcerias(createdAt: string): string {
@@ -155,6 +155,66 @@ function ClippingCard({ clipping }: { clipping: ClippingResumo }) {
     : card
 }
 
+function ReleaseCard({ release }: { release: ReleaseResumo }) {
+  const data = release.data_envio
+    ? (() => { const [y, m, d] = release.data_envio.substring(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) })()
+    : (() => { const dt = new Date(release.created_at); return dt.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) })()
+
+  return (
+    <div className="bg-white dark:bg-[#111] border border-gray-100 dark:border-white/5 rounded-2xl p-5 flex gap-4">
+      <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shrink-0 mt-0.5">
+        <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+        </svg>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2">{release.titulo}</p>
+        {release.resumo && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{release.resumo}</p>
+        )}
+        <div className="flex items-center gap-2 mt-2">
+          <span className="text-xs bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800/30 px-2.5 py-0.5 rounded-full font-medium">Release</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{data}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PostCard({ post }: { post: PostResumo }) {
+  const data = post.publicado_em
+    ? (() => { const [y, m, d] = post.publicado_em.substring(0, 10).split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) })()
+    : null
+
+  const card = (
+    <div className={`group bg-white dark:bg-[#111] border rounded-2xl overflow-hidden flex gap-0 transition-all ${
+      post.slug
+        ? 'border-gray-100 dark:border-white/5 hover:border-gold/40 hover:shadow-md dark:hover:shadow-black/40 cursor-pointer'
+        : 'border-gray-100 dark:border-white/5'
+    }`}>
+      {post.capa_url && (
+        <div className="w-24 shrink-0 bg-gray-100 dark:bg-white/5 overflow-hidden">
+          <img src={post.capa_url} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+        </div>
+      )}
+      <div className="flex-1 min-w-0 p-4">
+        <p className="text-sm font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-gold transition-colors">{post.titulo}</p>
+        {post.resumo && (
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{post.resumo}</p>
+        )}
+        <div className="flex items-center gap-2 mt-2">
+          <span className="text-xs bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/30 px-2.5 py-0.5 rounded-full font-medium">Post</span>
+          {data && <span className="text-xs text-gray-400 dark:text-gray-500">{data}</span>}
+        </div>
+      </div>
+    </div>
+  )
+
+  return post.slug
+    ? <a href={`/blog/${post.slug}`} target="_blank" rel="noopener noreferrer">{card}</a>
+    : card
+}
+
 const STATUS_CLS: Record<string, string> = {
   ativo:    'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400',
   inativo:  'bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400',
@@ -198,7 +258,7 @@ export default function ClienteDashboardPage() {
 
   if (!dashboard) return null
 
-  const { nome, razao_social, status, created_at, metricas, contatos, clippingsRecentes } = dashboard
+  const { nome, razao_social, status, created_at, metricas, contatos, clippingsRecentes, releases, posts } = dashboard
   const total = metricas.atendidas + metricas.emAndamento
 
   return (
@@ -298,22 +358,53 @@ export default function ClienteDashboardPage() {
       </div>
 
       {/* Clippings recentes */}
-      <div>
-        <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">
-          Publicações &amp; Clippings Recentes
-        </h2>
-        {clippingsRecentes.length > 0 ? (
+      {clippingsRecentes.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">
+            Clippings &amp; Publicações na Mídia
+          </h2>
           <div className="grid sm:grid-cols-2 gap-3">
             {clippingsRecentes.map(c => (
               <ClippingCard key={c.id} clipping={c} />
             ))}
           </div>
-        ) : (
-          <div className="bg-gray-50 dark:bg-white/3 border border-gray-100 dark:border-white/5 rounded-2xl p-6 text-sm text-gray-400 dark:text-gray-500">
-            Nenhuma publicação registrada ainda.
+        </div>
+      )}
+
+      {/* Releases */}
+      {releases.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">
+            Releases Enviados
+          </h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {releases.map(r => (
+              <ReleaseCard key={r.id} release={r} />
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Posts do blog */}
+      {posts.length > 0 && (
+        <div>
+          <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest mb-3">
+            Posts Publicados
+          </h2>
+          <div className="flex flex-col gap-3">
+            {posts.map(p => (
+              <PostCard key={p.id} post={p} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Vazio geral */}
+      {clippingsRecentes.length === 0 && releases.length === 0 && posts.length === 0 && (
+        <div className="bg-gray-50 dark:bg-white/3 border border-gray-100 dark:border-white/5 rounded-2xl p-6 text-sm text-gray-400 dark:text-gray-500">
+          Nenhuma publicação ou release registrado ainda.
+        </div>
+      )}
 
       {/* Contatos */}
       {contatos.length > 0 && (

@@ -15,7 +15,8 @@ const LABEL = 'block text-xs font-semibold text-gray-500 dark:text-gray-400 uppe
 
 function fmt(d: string | null) {
   if (!d) return '—'
-  return new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
+  const [y, m, day] = d.substring(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, day).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 type FormData = {

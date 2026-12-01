@@ -27,6 +27,23 @@ export interface ClippingResumo {
   url: string | null
 }
 
+export interface ReleaseResumo {
+  id: string
+  titulo: string
+  resumo: string | null
+  data_envio: string | null
+  created_at: string
+}
+
+export interface PostResumo {
+  id: string
+  titulo: string
+  slug: string
+  resumo: string | null
+  capa_url: string | null
+  publicado_em: string | null
+}
+
 export interface ClienteDashboard {
   id: string
   nome: string
@@ -40,13 +57,15 @@ export interface ClienteDashboard {
   }
   contatos: Contato[]
   clippingsRecentes: ClippingResumo[]
+  releases: ReleaseResumo[]
+  posts: PostResumo[]
 }
 
 async function buildDashboard(
   client: ReturnType<typeof sb>,
   cli: { id: string; nome_fantasia: string | null; razao_social: string | null; status: string; created_at: string; atendente_id: string | null; equipe_id: string | null },
 ): Promise<ClienteDashboard> {
-  const [{ count: atendidas }, { count: emAndamento }, { count: publicacoes }, clippingsRes, atendenteRes, lideresRes] =
+  const [{ count: atendidas }, { count: emAndamento }, { count: publicacoes }, clippingsRes, releasesRes, postsRes, atendenteRes, lideresRes] =
     await Promise.all([
       client
         .from('spress_demandas')
@@ -67,7 +86,20 @@ async function buildDashboard(
         .select('id, titulo, formato, data_publicacao, url, veiculo:spress_veiculos_imprensa!veiculo_id(nome)')
         .eq('cliente_id', cli.id)
         .order('data_publicacao', { ascending: false })
-        .limit(5),
+        .limit(6),
+      client
+        .from('spress_pautas')
+        .select('id, titulo, resumo, data_envio, created_at')
+        .eq('cliente_id', cli.id)
+        .order('created_at', { ascending: false })
+        .limit(6),
+      client
+        .from('spress_blog_posts')
+        .select('id, titulo, slug, resumo, capa_url, publicado_em')
+        .eq('cliente_id', cli.id)
+        .eq('status', 'publicado')
+        .order('publicado_em', { ascending: false })
+        .limit(6),
       cli.atendente_id
         ? client
             .from('spress_usuarios')
@@ -106,6 +138,23 @@ async function buildDashboard(
     url: c.url,
   }))
 
+  const releases: ReleaseResumo[] = (releasesRes.data ?? []).map((r: any) => ({
+    id: r.id,
+    titulo: r.titulo,
+    resumo: r.resumo ?? null,
+    data_envio: r.data_envio ?? null,
+    created_at: r.created_at,
+  }))
+
+  const posts: PostResumo[] = (postsRes.data ?? []).map((p: any) => ({
+    id: p.id,
+    titulo: p.titulo,
+    slug: p.slug,
+    resumo: p.resumo ?? null,
+    capa_url: p.capa_url ?? null,
+    publicado_em: p.publicado_em ?? null,
+  }))
+
   return {
     id: cli.id,
     nome: cli.nome_fantasia || cli.razao_social || 'Cliente',
@@ -115,6 +164,8 @@ async function buildDashboard(
     metricas: { atendidas: atendidas ?? 0, emAndamento: emAndamento ?? 0, publicacoes: publicacoes ?? 0 },
     contatos,
     clippingsRecentes,
+    releases,
+    posts,
   }
 }
 
