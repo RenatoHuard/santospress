@@ -397,7 +397,7 @@ export async function getReleases(filtros?: {
     .from('spress_pautas')
     .select(`
       *,
-      spress_clientes!cliente_id(nome_fantasia),
+      spress_clientes!cliente_id(nome_fantasia, razao_social),
       responsavel:spress_usuarios!responsavel_id(nome)
     `, { count: 'exact' })
     .order('created_at', { ascending: false })
@@ -411,7 +411,9 @@ export async function getReleases(filtros?: {
 
   const rows = (data ?? []).map((r: Record<string, unknown>) => ({
     ...r,
-    cliente_nome: (r.spress_clientes as { nome_fantasia: string } | null)?.nome_fantasia ?? null,
+    cliente_nome: (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.nome_fantasia
+      ?? (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.razao_social
+      ?? null,
     responsavel_nome: (r.responsavel as { nome: string } | null)?.nome ?? null,
   })) as Release[]
 
@@ -422,13 +424,15 @@ export async function getRelease(id: string) {
   await requireStaff()
   const { data, error } = await sb()
     .from('spress_pautas')
-    .select(`*, spress_clientes!cliente_id(nome_fantasia), responsavel:spress_usuarios!responsavel_id(nome)`)
+    .select(`*, spress_clientes!cliente_id(nome_fantasia, razao_social), responsavel:spress_usuarios!responsavel_id(nome)`)
     .eq('id', id)
     .single()
   if (error) throw new Error(error.message)
   return {
     ...data,
-    cliente_nome: (data.spress_clientes as { nome_fantasia: string } | null)?.nome_fantasia ?? null,
+    cliente_nome: (data.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.nome_fantasia
+      ?? (data.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.razao_social
+      ?? null,
     responsavel_nome: (data.responsavel as { nome: string } | null)?.nome ?? null,
   } as Release
 }
@@ -610,7 +614,7 @@ export async function getClippings(filtros?: {
     .from('spress_clipping')
     .select(`
       *,
-      spress_clientes!cliente_id(nome_fantasia),
+      spress_clientes!cliente_id(nome_fantasia, razao_social),
       veiculo:spress_veiculos_imprensa!veiculo_id(nome),
       jornalista:spress_jornalistas!jornalista_id(nome)
     `, { count: 'exact' })
@@ -629,7 +633,9 @@ export async function getClippings(filtros?: {
 
   const rows = (data ?? []).map((r: Record<string, unknown>) => ({
     ...r,
-    cliente_nome: (r.spress_clientes as { nome_fantasia: string } | null)?.nome_fantasia ?? null,
+    cliente_nome: (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.nome_fantasia
+      ?? (r.spress_clientes as { nome_fantasia: string | null; razao_social: string } | null)?.razao_social
+      ?? null,
     veiculo_nome: (r.veiculo as { nome: string } | null)?.nome ?? null,
     jornalista_nome: (r.jornalista as { nome: string } | null)?.nome ?? null,
   })) as Clipping[]
