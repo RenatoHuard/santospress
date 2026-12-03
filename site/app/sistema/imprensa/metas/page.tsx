@@ -318,7 +318,7 @@ export default function MetasPage() {
                 abaAtiva={mesEfetivo}
                 colapsado={colapsado}
                 clipCache={clipCache}
-                onSelecionarAba={(id, m) => { selecionarAba(id, m) }}
+                onSelecionarAba={(id, m) => { handleFiltroMes(m) }}
                 onToggleColapsar={() => toggleColapsar(clienteId)}
                 onDeletar={id => setConfirmDelete(id)}
                 onObservacoesChange={(id, obs) => {
